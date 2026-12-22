@@ -35,7 +35,8 @@ function remember(change) {
   try { localStorage.setItem('picruler', JSON.stringify(prefs)); } catch { }
 }
 
-const t = (key, vars) => (TEXT[prefs.lang][key] || key).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+const touchy = matchMedia('(pointer: coarse)').matches;
+const t = (key, vars) => (TEXT[prefs.lang][key] || key).replace(/\{(\w+)\}/g, (_, k) => ({Click: touchy ? 'Tap' : 'Click', click: touchy ? 'tap' : 'click', ...vars})[k]);
 
 const blank = () => ({items: [], seq: 0, mode: 'line', line: null, rect: null});
 let doc = blank(), pic = null, past = [], future = [];
@@ -88,7 +89,7 @@ function format(r) {
   const unit = r.kind === 'len' ? prefs.unit : r.kind === 'deg' ? '°' : 'px';
   if (!isFinite(r.v)) return {n: '?', unit: '', err: ''};
   const k = r.kind === 'len' ? UNITS[prefs.unit] : 1, v = r.v / k, u = r.u / k;
-  if (!u) return {n: String(+v.toPrecision(6)), unit, err: ''};
+  if (!u) return {n: String(+v.toPrecision(5)), unit, err: ''};
   const p = Math.floor(Math.log10(u)), digits = r.kind === 'px' ? 1 : Math.min(5, Math.max(0, (u / 10 ** p < 3 ? 1 : 0) - p));
   return {n: v.toFixed(digits), unit, err: isFinite(u) ? '±' + u.toFixed(digits) : ''};
 }
@@ -106,7 +107,7 @@ function toMm(text) {
   const u = (m[2] || prefs.unit).toLowerCase();
   return m[1] * UNITS[{'"': 'in', "'": 'ft', um: 'µm'}[u] || u];
 }
-const fromMm = mm => String(+(mm / UNITS[prefs.unit]).toPrecision(6));
+const fromMm = mm => String(+(mm / UNITS[prefs.unit]).toPrecision(5));
 
 const snapshot = () => ({doc: JSON.stringify(doc), pic});
 function save(state = snapshot()) {
@@ -749,7 +750,7 @@ function renderTip() {
     return;
   }
   const cap = tool[0].toUpperCase() + tool.slice(1);
-  tip.append(t(rect ? 'hintRect' : tool === 'scale' ? 'hintLine' : 'hint' + cap));
+  tip.append(t(rect ? 'hintRect' : tool === 'scale' ? 'hintLine' : 'hint' + cap) + (touchy && !draft && !rect && tool !== 'select' ? ' ' + t('hintTouch') : ''));
   if (rect) {
     const select = el('select', {onchange: () => pickSize(select.value)});
     select.setAttribute('aria-label', t('rectangle'));
@@ -834,6 +835,7 @@ function setLanguage() {
   document.documentElement.lang = prefs.lang === 'zh' ? 'zh-CN' : 'en';
   document.title = t('title');
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
+  if (touchy) $('drop').textContent = t('stays');
   for (const [id, key] of [['home', 'home'], ['undo', 'undo'], ['redo', 'redo'], ['theme', 'theme'], ['lang', 'langName'], ['in', 'zoomIn'], ['out', 'zoomOut'], ['cw', 'width'], ['ch', 'height'], ['size', 'rectangle']]) {
     $(id).setAttribute('aria-label', t(key)); $(id).title = t(key);
   }
