@@ -160,20 +160,18 @@ function resize() {
   if (fitted) fit(); else redraw();
 }
 
-function grey(x, y, w, h, scale = 1) {
+function patch(x, y, w, h, scale = 1) {
   const W = Math.round(w * scale), H = Math.round(h * scale), c = probe.canvas;
   if (c.width < W || c.height < H) { c.width = Math.max(c.width, W); c.height = Math.max(c.height, H); }
   probe.drawImage(pic.src, x, y, w, h, 0, 0, W, H);
-  const d = probe.getImageData(0, 0, W, H).data, g = new Float32Array(W * H);
-  for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = d[j] * 0.3 + d[j + 1] * 0.59 + d[j + 2] * 0.11;
-  return {g, w: W, h: H};
+  return {px: probe.getImageData(0, 0, W, H).data, w: W, h: H};
 }
 
 function snapEdge(p, reach) {
   const x = Math.max(0, Math.floor(p.x - reach) - 4), y = Math.max(0, Math.floor(p.y - reach) - 4);
   const w = Math.min(pic.w, Math.ceil(p.x + reach) + 4) - x, h = Math.min(pic.h, Math.ceil(p.y + reach) + 4) - y;
   if (w < 6 || h < 6) return null;
-  const a = grey(x, y, w, h), q = Geom.nearestEdge(a.g, a.w, a.h, p.x - x, p.y - y, reach);
+  const a = patch(x, y, w, h), q = Geom.nearestEdge(Geom.contrast(a.px), a.w, a.h, p.x - x, p.y - y, reach);
   return q && {x: q.x + x, y: q.y + y};
 }
 
@@ -189,9 +187,9 @@ function fitCorners(pts, reach) {
   const x = Math.max(0, Math.floor(Math.min(...xs) - m)), y = Math.max(0, Math.floor(Math.min(...ys) - m));
   const w = Math.min(pic.w, Math.ceil(Math.max(...xs) + m)) - x, h = Math.min(pic.h, Math.ceil(Math.max(...ys) + m)) - y;
   if (w < 24 || h < 24) return null;
-  const s = Math.min(1, Math.sqrt(6e6 / (w * h))), a = grey(x, y, w, h, s);
+  const s = Math.min(1, Math.sqrt(6e6 / (w * h))), a = patch(x, y, w, h, s);
   const kx = a.w / w, ky = a.h / h;
-  const q = Geom.fitQuad(a.g, a.w, a.h, pts.map(p => ({x: (p.x - x) * kx, y: (p.y - y) * ky})), reach * s);
+  const q = Geom.fitQuad(a.px, a.w, a.h, pts.map(p => ({x: (p.x - x) * kx, y: (p.y - y) * ky})), reach * s);
   return q && q.map(p => ({x: p.x / kx + x, y: p.y / ky + y}));
 }
 

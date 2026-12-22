@@ -153,6 +153,28 @@ function rectPose(q, width, height) {
   };
 }
 
+// a blue card and its shadow can be equally dark, plain grey loses that edge
+function contrast(px) {
+  const n = px.length / 4, step = 4 * Math.max(1, Math.floor(n / 2e5)), m = [0, 0, 0], c = [0, 0, 0, 0, 0, 0];
+  let k = 0;
+  for (let i = 0; i < px.length; i += step, k++) for (let j = 0; j < 3; j++) m[j] += px[i + j];
+  for (let j = 0; j < 3; j++) m[j] /= k;
+  for (let i = 0; i < px.length; i += step) {
+    const r = px[i] - m[0], g = px[i + 1] - m[1], b = px[i + 2] - m[2];
+    c[0] += r * r; c[1] += r * g; c[2] += r * b; c[3] += g * g; c[4] += g * b; c[5] += b * b;
+  }
+  let v = [0.5, 0.7, 0.5];
+  for (let i = 0; i < 24; i++) {
+    const [r, g, b] = v, u = [c[0] * r + c[1] * g + c[2] * b, c[1] * r + c[3] * g + c[4] * b, c[2] * r + c[4] * g + c[5] * b];
+    const l = Math.hypot(...u);
+    if (!l) break;
+    v = u.map(t => t / l);
+  }
+  const out = new Float32Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) out[i] = px[j] * v[0] + px[j + 1] * v[1] + px[j + 2] * v[2];
+  return out;
+}
+
 function sobel(g, w, x, y) {
   const o = y * w + x;
   const a = g[o - w - 1], b = g[o - w], c = g[o - w + 1], d = g[o - 1], e = g[o + 1];
@@ -172,12 +194,12 @@ function nearestEdge(g, w, h, px, py, reach) {
       if (m > best) { best = m; bx = x; by = y; }
     }
   if (best < 40) return null;
-  const s = sobel(g, w, bx, by), nx = s.gx / s.m, ny = s.gy / s.m;
+  const s = sobel(g, w, bx, by), nx = s.gx / s.m, ny = s.gy / s.m, at = o => g[o];
   const slope = t => {
     let v = 0;
     for (let k = -1; k <= 1; k++) {
       const x = bx + 0.5 - k * ny, y = by + 0.5 + k * nx;
-      v += bilinear(g, w, h, x + (t + 1) * nx, y + (t + 1) * ny) - bilinear(g, w, h, x + (t - 1) * nx, y + (t - 1) * ny);
+      v += bilinear(at, w, h, x + (t + 1) * nx, y + (t + 1) * ny) - bilinear(at, w, h, x + (t - 1) * nx, y + (t - 1) * ny);
     }
     return Math.max(0, v);
   };
@@ -189,13 +211,14 @@ function nearestEdge(g, w, h, px, py, reach) {
     t += at / sum;
   }
   if (Math.abs(t) > 2) t = 0;
-  return {x: bx + 0.5 + t * nx, y: by + 0.5 + t * ny};
+  const along = Math.max(-0.5, Math.min(0.5, (py - by - 0.5) * nx - (px - bx - 0.5) * ny));
+  return {x: bx + 0.5 + t * nx - along * ny, y: by + 0.5 + t * ny + along * nx};
 }
 
-function bilinear(g, w, h, x, y) {
+function bilinear(at, w, h, x, y) {
   x = Math.min(w - 1.001, Math.max(0, x - 0.5)); y = Math.min(h - 1.001, Math.max(0, y - 0.5));
   const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, o = j * w + i;
-  return (g[o] * (1 - u) + g[o + 1] * u) * (1 - v) + (g[o + w] * (1 - u) + g[o + w + 1] * u) * v;
+  return (at(o) * (1 - u) + at(o + 1) * u) * (1 - v) + (at(o + w) * (1 - u) + at(o + w + 1) * u) * v;
 }
 
 function fitLine(pts) {
@@ -225,46 +248,46 @@ function meet(a, b) {
     : {x: (a.c * b.ny - b.c * a.ny) / det, y: (a.nx * b.c - b.nx * a.c) / det};
 }
 
-function fitQuad(g, w, h, q, reach) {
+function unlike(px, w, h, a, b, ix, iy, R) {
+  const m = [0, 0, 0];
+  let n = 0;
+  for (let k = 0; k < 40; k++) for (const s of [1.2, 1.6, 2]) {
+    const t = 0.15 + 0.7 * k / 39;
+    const x = Math.floor(a.x + (b.x - a.x) * t + s * R * ix), y = Math.floor(a.y + (b.y - a.y) * t + s * R * iy);
+    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    for (let j = 0; j < 3; j++) m[j] += px[4 * (y * w + x) + j];
+    n++;
+  }
+  const [r, g, u] = m.map(v => v / n);
+  return o => Math.hypot(px[4 * o] - r, px[4 * o + 1] - g, px[4 * o + 2] - u);
+}
+
+function fitQuad(px, w, h, q, reach) {
   const lines = [], around = Math.sign((q[1].x - q[0].x) * (q[2].y - q[1].y) - (q[1].y - q[0].y) * (q[2].x - q[1].x));
   for (let i = 0; i < 4; i++) {
     const a = q[i], b = q[(i + 1) % 4], L = dist(a, b);
     if (L < 24) return null;
-    const nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
+    const ix = -(b.y - a.y) / L * around, iy = (b.x - a.x) / L * around;
     const R = Math.min(reach, L * 0.12), step = 0.5, half = Math.ceil(R / step);
-    const count = Math.min(160, Math.max(24, Math.round(L / 4)));
-    const hits = {up: [], down: []}, power = {up: 0, down: 0};
+    const count = Math.min(160, Math.max(24, Math.round(L / 4))), hits = [], far = unlike(px, w, h, a, b, ix, iy, R);
     for (let k = 0; k < count; k++) {
       const t = 0.13 + 0.74 * k / (count - 1), x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
-      const at = s => bilinear(g, w, h, x + nx * s, y + ny * s);
-      const slope = [];
-      for (let j = -half - 1; j <= half + 1; j++) slope.push(at((j + 1.6) * step) - at((j - 1.6) * step));
-      for (const side of ['up', 'down']) {
-        const sign = side === 'up' ? 1 : -1;
-        let top = 0, ti = -1;
-        for (let j = 1; j < slope.length - 1; j++) {
-          const v = sign * slope[j] * (1 - 0.4 * Math.abs(j - 1 - half) / half);
-          if (v > top) { top = v; ti = j; }
-        }
-        if (top < 6) continue;
-        const l = sign * slope[ti - 1], m = sign * slope[ti], r = sign * slope[ti + 1], den = l - 2 * m + r;
-        const s = (ti - 1 - half + (den < 0 ? Math.max(-1, Math.min(1, (l - r) / (2 * den))) : 0)) * step;
-        hits[side].push({x: x + nx * s, y: y + ny * s});
-        power[side] += top;
+      const at = s => bilinear(far, w, h, x + ix * s, y + iy * s);
+      const rise = [];
+      for (let j = -half - 1; j <= half + 1; j++) rise.push(at((j - 1.6) * step) - at((j + 1.6) * step));
+      let top = 0, ti = -1;
+      for (let j = 1; j < rise.length - 1; j++) {
+        const v = rise[j] * (1 - 0.4 * Math.abs(j - 1 - half) / half);
+        if (v > top) { top = v; ti = j; }
       }
+      if (top < 8) continue;
+      const l = rise[ti - 1], m = rise[ti], r = rise[ti + 1], den = l - 2 * m + r;
+      const s = (ti - 1 - half + (den < 0 ? Math.max(-1, Math.min(1, (l - r) / (2 * den))) : 0)) * step;
+      hits.push({x: x + ix * s, y: y + iy * s});
     }
-    const found = [];
-    for (const side of ['up', 'down']) {
-      const f = hits[side].length >= count * 0.5 && fitLine(hits[side]);
-      if (!f || f.n < count * 0.45 || f.rms > 2) continue;
-      f.score = f.n * power[side] / hits[side].length;
-      f.inside = Math.sign(f.nx * nx + f.ny * ny) * around * (f.c - f.nx * (a.x + b.x) / 2 - f.ny * (a.y + b.y) / 2);
-      found.push(f);
-    }
-    if (!found.length) return null;
-    found.sort((p, q) => q.score - p.score);
-    const [best, other] = found, d = other ? other.inside - best.inside : 0;
-    lines.push(d > 0.7 && d < Math.max(6, L * 0.025) && other.score > best.score * 0.4 ? other : best);
+    const line = hits.length >= count * 0.5 && fitLine(hits);
+    if (!line || line.n < count * 0.45 || line.rms > 1.2) return null;
+    lines.push(line);
   }
   const out = [];
   for (let i = 0; i < 4; i++) {
@@ -288,5 +311,5 @@ function spread(f, coords, s) {
 }
 
 return {dist, pathLength, foot, offset, angle, fitCircle, arcSpan, flat, rectPlane, convex, orderCorners,
-  rectPose, nearestEdge, fitQuad, spread};
+  rectPose, contrast, nearestEdge, fitQuad, spread};
 })();
