@@ -94,9 +94,9 @@ function format(r) {
   return {n: v.toFixed(digits), unit, err: isFinite(u) ? '±' + u.toFixed(digits) : ''};
 }
 
-function label(it, d) {
+function label(it, d, short) {
   const f = format(reading(it, d));
-  return (it.type === 'circle' ? it.dia ? 'Ø ' : 'R ' : '') + f.n + (f.unit === '°' ? '°' : ' ' + f.unit);
+  return (it.type === 'circle' ? it.dia ? 'Ø ' : 'R ' : '') + f.n + (f.unit === '°' ? '°' : short && f.unit !== 'px' ? '' : ' ' + f.unit);
 }
 
 const nameOf = it => it.name || t(it.key || it.type);
@@ -356,7 +356,7 @@ function paint(g, d, map, s, o = {}) {
     shapes.push({id: it.id, lines: f.main.concat(f.thin)});
     if (!f.label || o.bare || !real(f.label.at)) return;
     const waiting = isRef && !(d.line && d.line.mm);
-    const text = it.type === 'line' || waiting ? '?' : label(live && it.type === 'circle' ? {...it, pts, dia: wide(pts, base)} : {...it, pts}, d);
+    const text = it.type === 'line' || waiting ? '?' : label(live && it.type === 'circle' ? {...it, pts, dia: wide(pts, base)} : {...it, pts}, d, o.short);
     plates.push([f.label, isRef ? '' : String(live ? no + 1 : no), isRef && !waiting ? label(it, d) : text, {on, color, fill: isRef ? '#0a63bd' : '', id: it.id}]);
   };
   for (const it of d.items) { if (it !== ref) no++; one(it, it.pts); }
@@ -366,25 +366,22 @@ function paint(g, d, map, s, o = {}) {
     else one(draft, pts, true);
   }
 
-  const boxes = [];
+  const boxes = [], zoom = g.getTransform().a, W = g.canvas.width / zoom, H = g.canvas.height / zoom;
+  g.font = `600 ${13 * s}px ${DIN}`;
   for (const [l, n, text, k] of plates) {
-    let c = l.at || l;
+    const c = l.at || l, w = g.measureText(text).width + (n ? 31 : 13) * s, seen = c.x > 0 && c.y > 0 && c.x < W && c.y < H;
+    const keep = p => seen ? {x: Math.max(w / 2 + 3 * s, Math.min(W - w / 2 - 3 * s, p.x)), y: Math.max(13 * s, Math.min(H - 13 * s, p.y))} : p;
+    const clear = p => boxes.every(b => Math.abs(p.x - b.x - b.w / 2) > (w + b.w) / 2 + 3 * s || Math.abs(p.y - b.y - b.h / 2) > 23 * s);
+    let spots;
     if (l.a) {
-      g.font = `600 ${13 * s}px ${DIN}`;
-      const w = g.measureText(text).width + (n ? 31 : 13) * s, L = dist(l.a, l.b), ux = (l.b.x - l.a.x) / L, uy = (l.b.y - l.a.y) / L;
+      const L = dist(l.a, l.b), ux = (l.b.x - l.a.x) / L, uy = (l.b.y - l.a.y) / L;
       const room = Math.min(w / Math.abs(ux || 1e-9), 20 * s / Math.abs(uy || 1e-9)) + 26 * s;
-      const clear = p => boxes.every(b => Math.abs(p.x - b.x - b.w / 2) > (w + b.w) / 2 + 3 * s || Math.abs(p.y - b.y - b.h / 2) > 23 * s);
-      if (L < room) {
-        const off = (Math.abs(uy) * w / 2 + Math.abs(ux) * 10 * s + 9 * s) * (ux > 0 || (ux === 0 && uy < 0) ? 1 : -1);
-        const beside = side => ({x: c.x + uy * side * off, y: c.y - ux * side * off});
-        c = beside(!clear(beside(1)) && clear(beside(-1)) ? -1 : 1);
-      } else {
-        const slide = [0, .12, -.12, .24, -.24, .34, -.34].filter(t => Math.abs(t) * L <= (L - room) / 2 + 1);
-        const along = t => ({x: c.x + ux * L * t, y: c.y + uy * L * t});
-        c = along(slide.find(t => clear(along(t))) || 0);
-      }
-    }
-    boxes.push({id: k.id, ...plate(g, s, c, n, text, k)});
+      spots = [0, .12, -.12, .24, -.24, .34, -.34].filter(t => L >= room && Math.abs(t) * L <= (L - room) / 2 + 1).map(t => ({x: c.x + ux * L * t, y: c.y + uy * L * t}));
+      const off = (Math.abs(uy) * w / 2 + Math.abs(ux) * 10 * s + 9 * s) * (ux > 0 || (ux === 0 && uy < 0) ? 1 : -1);
+      for (const far of [1, 1.8, 2.6]) for (const side of [far, -far]) spots.push({x: c.x + uy * side * off, y: c.y - ux * side * off});
+    } else spots = [0, -24, 24, -48, 48].map(d => ({x: c.x, y: c.y + d * s}));
+    spots = spots.map(keep);
+    boxes.push({id: k.id, ...plate(g, s, spots.find(clear) || spots[0], n, text, k)});
   }
   return {plates: boxes, shapes};
 }
@@ -409,7 +406,7 @@ function draw() {
   ctx.imageSmoothingEnabled = view.k < 4;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(pic.src, view.x, view.y, pic.w * view.k, pic.h * view.k);
-  scene = paint(ctx, doc, toScreen, 1, {live: true, grid: showGrid});
+  scene = paint(ctx, doc, toScreen, 1, {live: true, grid: showGrid, short: stage.clientWidth < 520});
   $('pct').textContent = Math.round(view.k * 100) + '%';
   drawLoupe();
 }

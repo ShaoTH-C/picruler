@@ -178,7 +178,8 @@ input, select { height: 34px; border: 1px solid var(--line); border-radius: 4px;
   .lead h1 { font-size: 32px; }
   .tries { grid-template-columns: 1fr; }
   .top button:not(.mark) { min-height: 40px; }
-  .top .ic { width: 40px; }
+  .top .ic { width: 40px; flex: none; }
+  body:not(.idle) .mark span { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
