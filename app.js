@@ -161,18 +161,18 @@ function resize() {
   if (fitted) fit(); else redraw();
 }
 
-function patch(x, y, w, h, scale = 1) {
+function patch(from, x, y, w, h, scale = 1) {
   const W = Math.round(w * scale), H = Math.round(h * scale), c = probe.canvas;
   if (c.width < W || c.height < H) { c.width = Math.max(c.width, W); c.height = Math.max(c.height, H); }
-  probe.drawImage(pic.src, x, y, w, h, 0, 0, W, H);
+  probe.drawImage(from.src, x, y, w, h, 0, 0, W, H);
   return {px: probe.getImageData(0, 0, W, H).data, w: W, h: H};
 }
 
-function snapEdge(p, reach) {
+function snapEdge(p, reach, from = pic) {
   const x = Math.max(0, Math.floor(p.x - reach) - 4), y = Math.max(0, Math.floor(p.y - reach) - 4);
-  const w = Math.min(pic.w, Math.ceil(p.x + reach) + 4) - x, h = Math.min(pic.h, Math.ceil(p.y + reach) + 4) - y;
+  const w = Math.min(from.w, Math.ceil(p.x + reach) + 4) - x, h = Math.min(from.h, Math.ceil(p.y + reach) + 4) - y;
   if (w < 6 || h < 6) return null;
-  const a = patch(x, y, w, h), q = Geom.nearestEdge(Geom.contrast(a.px), a.w, a.h, p.x - x, p.y - y, reach);
+  const a = patch(from, x, y, w, h), q = Geom.nearestEdge(Geom.contrast(a.px), a.w, a.h, p.x - x, p.y - y, reach);
   return q && {x: q.x + x, y: q.y + y};
 }
 
@@ -183,12 +183,12 @@ function snap(p, free) {
   return snapEdge(p, Math.min(24, Math.max(3, 9 / view.k))) || p;
 }
 
-function fitCorners(pts, reach) {
+function fitCorners(pts, reach, from = pic) {
   const xs = pts.map(p => p.x), ys = pts.map(p => p.y), m = reach + 6;
   const x = Math.max(0, Math.floor(Math.min(...xs) - m)), y = Math.max(0, Math.floor(Math.min(...ys) - m));
-  const w = Math.min(pic.w, Math.ceil(Math.max(...xs) + m)) - x, h = Math.min(pic.h, Math.ceil(Math.max(...ys) + m)) - y;
+  const w = Math.min(from.w, Math.ceil(Math.max(...xs) + m)) - x, h = Math.min(from.h, Math.ceil(Math.max(...ys) + m)) - y;
   if (w < 24 || h < 24) return null;
-  const s = Math.min(1, Math.sqrt(6e6 / (w * h))), a = patch(x, y, w, h, s);
+  const s = Math.min(1, Math.sqrt(6e6 / (w * h))), a = patch(from, x, y, w, h, s);
   const kx = a.w / w, ky = a.h / h;
   const q = Geom.fitQuad(a.px, a.w, a.h, pts.map(p => ({x: (p.x - x) * kx, y: (p.y - y) * ky})), reach * s);
   return q && q.map(p => ({x: p.x / kx + x, y: p.y / ky + y}));
@@ -685,19 +685,26 @@ function sampleDoc(kind, cam, tidy = p => p) {
   return d;
 }
 
-const shots = {};
-const shot = kind => shots[kind] = shots[kind] || Sample.draw(Sample.VIEWS[kind], 1600, 1200, true);
+const samples = {};
+
+function sample(kind) {
+  return samples[kind] = samples[kind] || (async () => {
+    const {canvas: c, cam} = await Sample.draw(Sample.VIEWS[kind], 1600, 1200, true);
+    const p = {src: await createImageBitmap(c), w: c.width, h: c.height, name: 'sample'};
+    const near = q => ({x: Math.round(q.x), y: Math.round(q.y)});
+    const d = sampleDoc(kind, cam, q => snapEdge(near(q), 5, p) || near(q));
+    d.items[0].pts = d.items[0].pts.map(near);
+    d.rect.pts = fitCorners(d.rect.pts.map(near), 8, p) || d.rect.pts;
+    return {pic: p, doc: JSON.stringify(d)};
+  })();
+}
 
 async function openSample(kind) {
   const turn = ++opening;
   say('loading');
-  const {canvas: c, cam} = await shot(kind), src = await createImageBitmap(c);
+  const s = await sample(kind);
   if (turn !== opening) return;
-  show({src, w: c.width, h: c.height, name: 'sample'});
-  const near = p => ({x: Math.round(p.x), y: Math.round(p.y)});
-  doc = sampleDoc(kind, cam, p => snapEdge(near(p), 5) || near(p));
-  doc.items[0].pts = doc.items[0].pts.map(near);
-  doc.rect.pts = fitCorners(doc.rect.pts.map(near), 8) || doc.rect.pts;
+  show({...s.pic}, JSON.parse(s.doc));
   setTool('select');
 }
 
@@ -941,12 +948,14 @@ document.fonts.ready.then(redraw);
 
 (async () => {
   for (const b of document.querySelectorAll('.try')) b.onclick = () => openSample(b.dataset.sample);
-  for (const c of document.querySelectorAll('.try canvas')) {
-    const kind = c.parentNode.dataset.sample, {canvas: small, cam} = await Sample.draw(Sample.VIEWS[kind], c.width, c.height, true);
-    const g = c.getContext('2d'), d = sampleDoc(kind, cam);
-    d.items = d.items.filter(i => !/Height|Corner/.test(i.key));
-    g.drawImage(small, 0, 0);
-    paint(g, d, p => p, 1.6);
+  const small = [...document.querySelectorAll('.try canvas')];
+  for (const c of small) {
+    const {canvas} = await Sample.draw(Sample.VIEWS[c.parentNode.dataset.sample], c.width, c.height, true);
+    c.getContext('2d').drawImage(canvas, 0, 0);
   }
-  for (const kind of ['above', 'angle']) await shot(kind);
+  for (const c of small) {
+    const s = await sample(c.parentNode.dataset.sample), d = JSON.parse(s.doc), k = c.width / s.pic.w;
+    d.items = d.items.filter(i => !/Height|Corner/.test(i.key));
+    paint(c.getContext('2d'), d, p => ({x: p.x * k, y: p.y * k}), 1.6);
+  }
 })();
