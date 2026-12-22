@@ -115,7 +115,7 @@ function save(state = snapshot()) {
   if (past.length > 100) past.shift();
   future = [];
 }
-function change(f) { save(); f(); refresh(); }
+function change(f) { notice = null; save(); f(); refresh(); }
 
 function restore(from, to) {
   if (!from.length) return;
@@ -661,11 +661,14 @@ function show(next, d) {
   resize(); fit(); refresh();
 }
 
+let opening = 0;
+
 function openFile(file) {
   if (!file) return;
-  const url = URL.createObjectURL(file), img = new Image();
+  const turn = ++opening, url = URL.createObjectURL(file), img = new Image();
   img.onload = () => {
     URL.revokeObjectURL(url);
+    if (turn !== opening) return;
     if (!img.naturalWidth) return say('badFile', true);
     show({src: img, w: img.naturalWidth, h: img.naturalHeight, name: file.name.replace(/\.\w+$/, '') || 'photo'});
     setTool('scale');
@@ -689,11 +692,11 @@ const shots = {};
 const shot = kind => shots[kind] = shots[kind] || Sample.draw(Sample.VIEWS[kind], 1600, 1200, true);
 
 async function openSample(kind) {
+  const turn = ++opening;
   say('loading');
-  const {canvas: c, cam} = await shot(kind);
-  notice = null;
-  pic = null;
-  show({src: await createImageBitmap(c), w: c.width, h: c.height, name: 'sample'});
+  const {canvas: c, cam} = await shot(kind), src = await createImageBitmap(c);
+  if (turn !== opening) return;
+  show({src, w: c.width, h: c.height, name: 'sample'});
   const near = p => ({x: Math.round(p.x), y: Math.round(p.y)});
   doc = sampleDoc(kind, cam, p => snapEdge(near(p), 5) || near(p));
   doc.items[0].pts = doc.items[0].pts.map(near);
