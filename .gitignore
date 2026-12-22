@@ -1,0 +1,7 @@
+_scratch/
+.DS_Store
+Thumbs.db
+.idea
+*.swp
+*.local
+*.log

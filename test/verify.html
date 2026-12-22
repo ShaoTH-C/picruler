@@ -1,0 +1,111 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>running</title>
+<style>body{font:13px ui-monospace,Consolas,monospace;background:#111;color:#ddd;margin:0;padding:12px}
+pre{white-space:pre-wrap} iframe{width:900px;height:600px;border:1px solid #333}</style>
+<pre id="out">running…</pre>
+<iframe id="fr" src="../index.html"></iframe>
+<script>
+var results=[], fails=0;
+function chk(name, got, want, tol){
+  var ok = Math.abs(got-want) <= tol;
+  if(!ok) fails++;
+  results.push((ok?'PASS':'FAIL')+'  '+name+'  got='+(+got).toFixed(5)+' want='+want+' tol='+tol);
+}
+function chkEq(name, got, want){
+  var ok = got===want;
+  if(!ok) fails++;
+  results.push((ok?'PASS':'FAIL')+'  '+name+'  got='+JSON.stringify(got)+' want='+JSON.stringify(want));
+}
+function arc(cx,cy,r,a0,a1,n,noise){
+  var p=[],seed=12345;
+  function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff-0.5; }
+  for(var i=0;i<n;i++){
+    var a=a0+(a1-a0)*i/(n-1);
+    p.push({x:cx+Math.cos(a)*r+(noise||0)*rnd()*2, y:cy+Math.sin(a)*r+(noise||0)*rnd()*2});
+  }
+  return p;
+}
+function synthImage(cb){
+  var c=document.createElement('canvas'); c.width=400; c.height=400;
+  var g=c.getContext('2d');
+  g.fillStyle='#f2f2f2'; g.fillRect(0,0,400,400);
+  g.fillStyle='#101010'; g.fillRect(200,0,200,400);
+  var im=new Image();
+  im.onload=function(){ cb(im); };
+  im.src=c.toDataURL('image/png');
+}
+
+document.getElementById('fr').onload=function(){
+  var W=document.getElementById('fr').contentWindow;
+  var pr=W.__pr;
+  if(!pr){ document.getElementById('out').textContent='FATAL: no __pr'; document.title='FATAL'; return; }
+
+  var c1=pr.fitCircle(arc(300,200,57.3, 0.2, 1.6, 9, 0));
+  chk('circle exact r', c1.r, 57.3, 1e-6);
+  chk('circle exact cx', c1.cx, 300, 1e-6);
+  chk('circle exact cy', c1.cy, 200, 1e-6);
+  chk('circle exact rmse', c1.rmse, 0, 1e-6);
+
+  var c2=pr.fitCircle(arc(500,500,120, 0.0, Math.PI/3, 9, 0.4));
+  chk('circle noisy r (sigma .4px, 60deg)', c2.r, 120, 120*0.08);
+
+  var c3=pr.fitCircle(arc(100,100,40, -0.4, 1.2, 5, 0.3));
+  chk('circle fillet r=40 (5 pts, 92deg)', c3.r, 40, 40*0.10);
+
+  var c4=pr.fitCircle(arc(80,80,12, 0, Math.PI/2, 4, 0.25));
+  chk('circle tiny r=12', c4.r, 12, 12*0.15);
+
+  chkEq('collinear points reject', pr.fitCircle([{x:0,y:0},{x:10,y:0},{x:20,y:0}]), null);
+
+  chk('polyLen 3-4-5', pr.polyLen([{x:0,y:0},{x:3,y:0},{x:3,y:4}]), 7, 1e-9);
+  chk('polyLen hypot', pr.polyLen([{x:0,y:0},{x:3,y:4}]), 5, 1e-9);
+  chk('perpDist', pr.perpDist({x:0,y:0},{x:10,y:0},{x:3,y:7}), 7, 1e-9);
+  chk('perpDist diag', pr.perpDist({x:0,y:0},{x:10,y:10},{x:10,y:0}), Math.sqrt(50), 1e-9);
+  chk('perpDist degenerate line', pr.perpDist({x:5,y:5},{x:5,y:5},{x:5,y:9}), 4, 1e-9);
+  chk('angle 90', pr.angleAt({x:10,y:0},{x:0,y:0},{x:0,y:10}), 90, 1e-9);
+  chk('angle 3-4-5', pr.angleAt({x:4,y:0},{x:0,y:0},{x:0,y:3}), 90, 1e-9);
+  chk('angle 45', pr.angleAt({x:10,y:0},{x:0,y:0},{x:10,y:10}), 45, 1e-9);
+
+  pr.reset();
+  var hId=pr.add('length',[{x:100,y:100},{x:100,y:457}],'height');
+  var bId=pr.add('length',[{x:0,y:0},{x:555,y:0}],'base');
+  var rId=pr.add('circle', arc(700,700,53.5, 0.3, 1.7, 7, 0), 'fillet');
+  pr.setRef(hId, 10.75);
+  var k=pr.scale();
+  chk('scale mm/px', k, 10.75/357, 1e-12);
+  chk('derived base', pr.rawValue(pr.S.items[1]).px*k, 555*10.75/357, 1e-9);
+  chk('derived fillet r', pr.rawValue(pr.S.items[2]).px*k, 53.5*10.75/357, 1e-6);
+  var d=pr.display(pr.S.items[1]);
+  chkEq('display base string', d.s, (555*10.75/357).toFixed(2)+' mm');
+  results.push('INFO  base display = '+d.s+' '+d.e);
+  var ang=pr.add('angle',[{x:0,y:0},{x:0,y:10},{x:10,y:10}],'a');
+  chkEq('angle unaffected by scale', pr.display(pr.S.items[3]).s, '90.0°');
+
+  pr.setRef(hId, 10.75);
+  chk('re-set ref ok', pr.scale(), 10.75/357, 1e-12);
+
+  synthImage(function(im){
+    pr.reset();
+    pr.loadImage(im);
+    var have=pr.setSnap(true);
+    if(!have){ results.push('FAIL  snap: gradient unavailable'); fails++; finish(); return; }
+    var s1=pr.snap({x:203.4,y:300});
+    chk('snap from +3.4px', s1.x, 199.5, 1.2);
+    chk('snap keeps y', s1.y, 300, 1.2);
+    var s2=pr.snap({x:196.0,y:120});
+    chk('snap from -4px', s2.x, 199.5, 1.5);
+    pr.setSnap(false);
+    var s3=pr.snap({x:203.4,y:300});
+    chk('snap off = identity', s3.x, 203.4, 1e-9);
+    finish();
+  });
+
+  function finish(){
+    var head = fails? ('FAILED '+fails+' of '+results.filter(function(r){return r.indexOf('INFO')!==0;}).length)
+                    : ('ALL PASS ('+results.filter(function(r){return r.indexOf('INFO')!==0;}).length+' checks)');
+    document.title = fails? 'FAIL' : 'PASS';
+    document.getElementById('out').textContent = head+'\n\n'+results.join('\n');
+  }
+};
+</script>
