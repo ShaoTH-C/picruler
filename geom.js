@@ -262,7 +262,7 @@ function unlike(px, w, h, a, b, ix, iy, R) {
   return o => Math.hypot(px[4 * o] - r, px[4 * o + 1] - g, px[4 * o + 2] - u);
 }
 
-function fitQuad(px, w, h, q, reach) {
+function fitSides(px, w, h, q, reach) {
   const lines = [], around = Math.sign((q[1].x - q[0].x) * (q[2].y - q[1].y) - (q[1].y - q[0].y) * (q[2].x - q[1].x));
   for (let i = 0; i < 4; i++) {
     const a = q[i], b = q[(i + 1) % 4], L = dist(a, b);
@@ -277,7 +277,8 @@ function fitQuad(px, w, h, q, reach) {
       for (let j = -half - 1; j <= half + 1; j++) rise.push(at((j - 1.6) * step) - at((j + 1.6) * step));
       let top = 0, ti = -1;
       for (let j = 1; j < rise.length - 1; j++) {
-        const v = rise[j] * (1 - 0.4 * Math.abs(j - 1 - half) / half);
+        // or a shadow or printed band nearby wins
+        const v = rise[j] * Math.exp(-(((j - 1 - half) / half / 0.35) ** 2));
         if (v > top) { top = v; ti = j; }
       }
       if (top < 8) continue;
@@ -296,6 +297,11 @@ function fitQuad(px, w, h, q, reach) {
     out.push(p);
   }
   return convex(out) ? out : null;
+}
+
+function fitQuad(px, w, h, q, reach) {
+  const once = fitSides(px, w, h, q, reach);
+  return once && (fitSides(px, w, h, once, reach) || once);
 }
 
 function spread(f, coords, s) {

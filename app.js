@@ -475,13 +475,14 @@ function finish() {
 }
 
 function setCorners(pts) {
-  let q = Geom.orderCorners(pts);
+  const q = Geom.orderCorners(pts);
   if (!Geom.convex(q)) return say('badQuad', true);
   const better = prefs.snap && fitCorners(q, Math.min(40, Math.max(6, 12 / view.k)));
-  if (better) q = better;
   const [w, h] = SIZES[prefs.size] || [prefs.w, prefs.h];
-  const turn = Math.log(Geom.rectPose(q, pic.w, pic.h).ratio) * Math.log(w / h) < 0;
-  change(() => { doc.rect = {pts: turn ? [...q.slice(1), q[0]] : q, w, h}; sel = 'rect'; grip = -1; });
+  const turn = Math.log(Geom.rectPose(better || q, pic.w, pic.h).ratio) * Math.log(w / h) < 0;
+  const set = p => change(() => { doc.rect = {pts: turn ? [...p.slice(1), p[0]] : p, w, h}; sel = 'rect'; grip = -1; });
+  set(q);
+  if (better) set(better);
   setTool('length');
   if (better) say('fitted');
 }
