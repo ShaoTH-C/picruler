@@ -405,7 +405,8 @@ function draw() {
   ctx.imageSmoothingEnabled = view.k < 4;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(pic.src, view.x, view.y, pic.w * view.k, pic.h * view.k);
-  scene = paint(ctx, doc, toScreen, 1, {live: true, grid: showGrid, short: stage.clientWidth < 520});
+  const small = stage.clientWidth < 520;
+  scene = paint(ctx, doc, toScreen, small ? 1 : 1.1, {live: true, grid: showGrid, short: small});
   $('pct').textContent = Math.round(view.k * 100) + '%';
   drawLoupe();
 }
@@ -940,16 +941,29 @@ setLanguage();
 new ResizeObserver(resize).observe(stage);
 document.fonts.ready.then(redraw);
 
+const cards = [...document.querySelectorAll('.try')].map(b => ({kind: b.dataset.sample, button: b, canvas: b.querySelector('canvas')}));
+
+function drawCard({canvas: c, src, doc: d}) {
+  const w = c.clientWidth, r = dpr();
+  if (!src || !w) return;
+  c.width = Math.round(w * r); c.height = Math.round(w * r * 0.75);
+  const g = c.getContext('2d'), k = c.width / src.width;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, c.width, c.height);
+  if (d) paint(g, d, p => ({x: p.x * k, y: p.y * k}), r * Math.max(0.9, w / 480));
+}
+
 (async () => {
-  for (const b of document.querySelectorAll('.try')) b.onclick = () => openSample(b.dataset.sample);
-  const small = [...document.querySelectorAll('.try canvas')];
-  for (const c of small) {
-    const {canvas} = await Sample.draw(Sample.VIEWS[c.parentNode.dataset.sample], c.width, c.height, true);
-    c.getContext('2d').drawImage(canvas, 0, 0);
+  for (const c of cards) c.button.onclick = () => openSample(c.kind);
+  new ResizeObserver(() => cards.forEach(drawCard)).observe(cards[0].canvas);
+  for (const c of cards) {
+    c.src = (await Sample.draw(Sample.VIEWS[c.kind], 720, 540, true)).canvas;
+    drawCard(c);
   }
-  for (const c of small) {
-    const s = await sample(c.parentNode.dataset.sample), d = JSON.parse(s.doc), k = c.width / s.pic.w;
+  for (const c of cards) {
+    const s = await sample(c.kind), d = JSON.parse(s.doc);
     d.items = d.items.filter(i => !/Height|Corner/.test(i.key));
-    paint(c.getContext('2d'), d, p => ({x: p.x * k, y: p.y * k}), 1.6);
+    Object.assign(c, {src: s.pic.src, doc: d});
+    drawCard(c);
   }
 })();
