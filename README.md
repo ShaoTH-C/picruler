@@ -63,8 +63,8 @@ Both sample photos are drawn by the page from exact dimensions. The last column 
 | bore | Ø 26 mm | 26.00 | 25.9 | 19.09 |
 | corner | R 8 mm | 8.0 | 8.1 | 9.0 |
 
-With the camera at 0° to 60°, card corners marked up to 5 px off and the other points up to 3 px off, the largest error was
-0.36 mm, on the height.
+With the camera at 0° to 60°, card corners marked up to 5 px off and the points for lengths and circles up to 3 px off, the
+largest error was 0.36 mm, on the height.
 
 ## Local copy
 
