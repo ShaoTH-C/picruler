@@ -35,8 +35,7 @@ function remember(change) {
   try { localStorage.setItem('picruler', JSON.stringify(prefs)); } catch { }
 }
 
-const touchy = matchMedia('(pointer: coarse)').matches;
-const t = (key, vars) => (TEXT[prefs.lang][key] || key).replace(/\{(\w+)\}/g, (_, k) => ({Click: touchy ? 'Tap' : 'Click', click: touchy ? 'tap' : 'click', ...vars})[k]);
+const t = (key, vars) => (TEXT[prefs.lang][key] || key).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
 
 const blank = () => ({items: [], seq: 0, mode: 'line', line: null, rect: null});
 let doc = blank(), pic = null, past = [], future = [];
@@ -710,8 +709,8 @@ async function openSample(kind) {
 }
 
 let notice = null, timer = 0, tipKey = '';
-function say(key, bad, vars) {
-  notice = {key, bad, vars};
+function say(key, bad) {
+  notice = {key, bad};
   clearTimeout(timer);
   timer = setTimeout(() => { notice = null; refresh(); }, bad ? 5000 : 3000);
   refresh();
@@ -743,7 +742,7 @@ function renderTip() {
   tipKey = key;
   tip.className = 'tip' + (notice && notice.bad ? ' bad' : ask ? ' ask' : '');
   tip.replaceChildren();
-  if (notice) return tip.append(t(notice.key, notice.vars));
+  if (notice) return tip.append(t(notice.key));
   if (!pic) return;
   if (ask) {
     const input = el('input', {type: 'text', inputMode: 'decimal', autocomplete: 'off', id: 'ask'});
@@ -757,8 +756,6 @@ function renderTip() {
     input.focus({preventScroll: true});
     return;
   }
-  const cap = tool[0].toUpperCase() + tool.slice(1);
-  tip.append(t(rect ? 'hintRect' : tool === 'scale' ? 'hintLine' : 'hint' + cap) + (touchy && !draft && !rect && tool !== 'select' ? ' ' + t('hintTouch') : ''));
   if (rect) {
     const select = el('select', {onchange: () => pickSize(select.value)});
     select.setAttribute('aria-label', t('rectangle'));
@@ -772,13 +769,11 @@ function renderTip() {
 }
 
 function note() {
-  if (doc.mode === 'line') return [t(!refItem(doc) ? 'noteNone' : doc.line.mm ? 'noteLine' : 'noteType')];
-  if (!doc.rect) return [t('noteRectNone')];
+  if (doc.mode === 'line' || !doc.rect) return [''];
   const {pts, w, h} = doc.rect, pose = Geom.rectPose(pts, pic.w, pic.h);
   if (!plane(doc)) return [t('badQuad'), true];
-  if (Math.abs(Math.log(pose.ratio * h / w)) > 0.28) return [t('noteShape', {w: fromMm(w), h: fromMm(h)}), true];
-  const known = Object.keys(SIZES).find(k => SIZES[k].includes(w) && SIZES[k].includes(h)), name = t(known || 'rectName');
-  return [t(pose.tilt < 6 ? 'noteFlat' : 'noteRect', {tilt: Math.round(pose.tilt), name: prefs.lang === 'en' ? name.toLowerCase().replace('a4', 'A4') : name})];
+  if (Math.abs(Math.log(pose.ratio * h / w)) > 0.28) return [t('badShape', {w: fromMm(w), h: fromMm(h), unit: prefs.unit}), true];
+  return [pose.tilt < 6 ? t('flat') : t('tilt', {n: Math.round(pose.tilt)})];
 }
 
 function renderSide() {
@@ -843,12 +838,12 @@ function setLanguage() {
   document.documentElement.lang = prefs.lang === 'zh' ? 'zh-CN' : 'en';
   document.title = t('title');
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
-  if (touchy) $('drop').textContent = t('stays');
   for (const [id, key] of [['home', 'home'], ['undo', 'undo'], ['redo', 'redo'], ['theme', 'theme'], ['lang', 'langName'], ['in', 'zoomIn'], ['out', 'zoomOut'], ['cw', 'width'], ['ch', 'height'], ['size', 'rectangle']]) {
     $(id).setAttribute('aria-label', t(key)); $(id).title = t(key);
   }
   $('tools').setAttribute('aria-label', t('tools'));
   for (const [id, key] of TOOLS) { const b = $('tool-' + id); b.lastChild.textContent = t(id); b.title = `${t(id)} (${key})`; }
+  $('tool-snap').title = `${t('snap')} (S, Alt)`;
   tipKey = '';
   refresh();
 }
@@ -863,7 +858,7 @@ for (const [id, , d] of TOOLS) {
   b.onclick = () => {
     if (id !== 'snap') return setTool(id);
     remember({snap: !prefs.snap});
-    say(prefs.snap ? 'snapOn' : 'snapOff');
+    refresh();
   };
   if (id === 'snap') $('tools').append(el('span', {className: 'sep'}));
   $('tools').append(b);
@@ -917,7 +912,7 @@ function table() {
   });
   return [[t('name'), t('value'), t('error'), t('units')], ...rows].map(r => r.join('\t')).join('\n');
 }
-$('copy').onclick = () => navigator.clipboard.writeText(table()).then(() => say('copied', false, {n: doc.items.length}), () => say('copyFail', true));
+$('copy').onclick = () => navigator.clipboard.writeText(table()).then(() => say('copied'), () => say('copyFail', true));
 
 function annotated() {
   const k = Math.min(1, 4096 / Math.max(pic.w, pic.h)), c = document.createElement('canvas');

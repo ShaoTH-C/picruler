@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>picruler: measure things in a photo</title>
-<meta name="description" content="Measure things in a photo. Mark one known length or a rectangle like a bank card, and every other line reads in real units. Runs in the browser, nothing is uploaded.">
+<title>picruler: photo measurement tool</title>
+<meta name="description" content="Measure lengths, angles and circles in a photo. The scale comes from one known length or the corners of a bank card.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -35,14 +35,12 @@
     <div class="start" id="start">
       <div class="lead">
         <h1 data-t="lead"></h1>
-        <p data-t="how"></p>
         <button class="primary" id="pick" data-t="open"></button>
-        <p class="fine" id="drop" data-t="drop"></p>
       </div>
       <div class="tries">
-        <p class="fine" data-t="try"></p>
-        <button class="try" data-sample="above"><canvas width="720" height="540"></canvas><b data-t="fromAbove"></b><span data-t="fromAboveNote"></span></button>
-        <button class="try" data-sample="angle"><canvas width="720" height="540"></canvas><b data-t="atAngle"></b><span data-t="atAngleNote"></span></button>
+        <p data-t="samples"></p>
+        <button class="try" data-sample="above"><canvas width="720" height="540"></canvas><b data-t="fromAbove"></b></button>
+        <button class="try" data-sample="angle"><canvas width="720" height="540"></canvas><b data-t="atAngle"></b></button>
       </div>
     </div>
 
@@ -67,7 +65,7 @@
           <label class="unit"><span data-t="units"></span><select id="unit"></select></label>
         </header>
         <div class="seg">
-          <button id="modeLine" data-t="oneLength"></button>
+          <button id="modeLine" data-t="line"></button>
           <button id="modeRect" data-t="rectangle"></button>
         </div>
         <div class="form" id="lineForm">
