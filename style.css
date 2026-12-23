@@ -81,7 +81,7 @@ input, select { height: 34px; border: 1px solid var(--line); border-radius: 4px;
   position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   padding: 6px 12px; min-height: 36px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); font-size: 14px;
 }
-.tip:empty, .warn:empty, .note:empty { display: none; }
+.tip:empty, .warn:empty { display: none; }
 .tip.bad { border-color: var(--red); color: var(--red); }
 .tip.ask { border-color: var(--blue); }
 .tip button, .tip select, .tip input { min-height: 30px; height: 30px; }
@@ -117,8 +117,7 @@ input, select { height: 34px; border: 1px solid var(--line); border-radius: 4px;
 .pair label:first-child input { padding-right: 8px; }
 .btns { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 .btns button { flex: 1 1 auto; padding: 0 9px; }
-.note { margin-top: 10px; color: var(--soft); font-size: 13px; }
-.note.bad { color: var(--red); }
+.cal .warn { margin-top: 10px; font-size: 13px; }
 
 .res { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 0 0; }
 .res header { padding: 0 6px 0 14px; }

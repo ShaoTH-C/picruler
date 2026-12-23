@@ -136,7 +136,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 // Zhang & He, "Whiteboard scanning and image enhancement"
 // optical axis taken as the middle of the picture, 0.8 is a normal phone lens
-function rectPose(q, width, height) {
+function rectRatio(q, width, height) {
   const long = Math.max(width, height);
   const [a, b, c, d] = q.map(p => [(p.x - width / 2) / long, (p.y - height / 2) / long, 1]);
   const ac = cross(a, c);
@@ -144,13 +144,7 @@ function rectPose(q, width, height) {
   const u = b.map((v, i) => k2 * v - a[i]), v = d.map((t, i) => k3 * t - a[i]);
   const f2 = -(u[0] * v[0] + u[1] * v[1]) / (u[2] * v[2]);
   const f = f2 > 0.16 && f2 < 16 ? Math.sqrt(f2) : 0.8;
-  const r1 = [u[0] / f, u[1] / f, u[2]], r2 = [v[0] / f, v[1] / f, v[2]];
-  const n = cross(r1, r2);
-  return {
-    ratio: Math.sqrt(dot(r1, r1) / dot(r2, r2)),
-    tilt: Math.acos(Math.min(1, Math.abs(n[2]) / Math.hypot(...n))) * 180 / Math.PI,
-    f,
-  };
+  return Math.hypot(u[0] / f, u[1] / f, u[2]) / Math.hypot(v[0] / f, v[1] / f, v[2]);
 }
 
 // a blue card and its shadow can be equally dark, plain grey loses that edge
@@ -317,5 +311,5 @@ function spread(f, coords, s) {
 }
 
 return {dist, pathLength, foot, offset, angle, fitCircle, arcSpan, flat, rectPlane, convex, orderCorners,
-  rectPose, contrast, nearestEdge, fitQuad, spread};
+  rectRatio, contrast, nearestEdge, fitQuad, spread};
 })();

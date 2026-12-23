@@ -478,7 +478,7 @@ function setCorners(pts) {
   if (!Geom.convex(q)) return say('badQuad', true);
   const better = prefs.snap && fitCorners(q, Math.min(40, Math.max(6, 12 / view.k)));
   const [w, h] = SIZES[prefs.size] || [prefs.w, prefs.h];
-  const turn = Math.log(Geom.rectPose(better || q, pic.w, pic.h).ratio) * Math.log(w / h) < 0;
+  const turn = Math.log(Geom.rectRatio(better || q, pic.w, pic.h)) * Math.log(w / h) < 0;
   const set = p => change(() => { doc.rect = {pts: turn ? [...p.slice(1), p[0]] : p, w, h}; sel = 'rect'; grip = -1; });
   set(q);
   if (better) set(better);
@@ -768,12 +768,12 @@ function renderTip() {
   tip.append(el('button', {textContent: t('cancel'), onclick: () => { draft = null; refresh(); }}));
 }
 
-function note() {
-  if (doc.mode === 'line' || !doc.rect) return [''];
-  const {pts, w, h} = doc.rect, pose = Geom.rectPose(pts, pic.w, pic.h);
-  if (!plane(doc)) return [t('badQuad'), true];
-  if (Math.abs(Math.log(pose.ratio * h / w)) > 0.28) return [t('badShape', {w: fromMm(w), h: fromMm(h), unit: prefs.unit}), true];
-  return [pose.tilt < 6 ? t('flat') : t('tilt', {n: Math.round(pose.tilt)})];
+function rectWarning() {
+  if (doc.mode === 'line' || !doc.rect) return '';
+  const {pts, w, h} = doc.rect;
+  if (!plane(doc)) return t('badQuad');
+  if (Math.abs(Math.log(Geom.rectRatio(pts, pic.w, pic.h) * h / w)) > 0.28) return t('badShape', {w: fromMm(w), h: fromMm(h), unit: prefs.unit});
+  return '';
 }
 
 function renderSide() {
@@ -792,9 +792,7 @@ function renderSide() {
   sizeOptions($('size'));
   $('custom').hidden = prefs.size !== 'custom';
   for (const [id, k] of [['cw', 'w'], ['ch', 'h']]) if (document.activeElement !== $(id)) $(id).value = fromMm(prefs[k]);
-  const [text, bad] = pic ? note() : [''];
-  $('note').textContent = text;
-  $('note').classList.toggle('bad', !!bad);
+  $('rectWarn').textContent = rectWarning();
 
   let no = 0;
   $('list').replaceChildren(...doc.items.map(it => {
