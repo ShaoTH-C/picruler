@@ -10,9 +10,9 @@
   </picture></p>
 </div>
 
-picruler is a web page for measuring parts in a photo. Lay a bank card next to the part, take the picture, click the four
-corners of the card and draw. Lengths, angles and circles come out at their real size, also when the camera was tilted. In
-the recording it leans 43°, and the 200 mm on the ruler read 200.2.
+picruler is a web page for measuring parts in a photo. Lay a bank card next to the part, take the picture, choose Rectangle,
+click the four corners of the card and draw. Lengths, angles and circles come out at their real size, also when the camera
+was tilted. In the recording it leans 43°, and the 200 mm on the ruler read 200.2.
 
 Open, drop or paste a JPG, PNG or WebP. The photo stays in the browser.
 
