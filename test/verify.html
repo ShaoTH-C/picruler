@@ -214,6 +214,7 @@ async function app() {
   same('1.5cm is 15 mm', run(`toMm('1.5cm')`), 15);
   same('2 in is 50.8 mm', run(`toMm('2 in')`), 50.8);
   same('comma as decimal point', run(`toMm('3,5')`), 3.5);
+  same('100 um with a greek mu', run(`toMm('100 \u03bcm')`), 0.1);
   run(`remember({unit: 'in'})`);
   near('inches', parseFloat(run('format(reading(doc.items[1])).n')), 555 * 10.75 / 357 / 25.4, 0.0005);
   run(`remember({unit: 'mm'})`);

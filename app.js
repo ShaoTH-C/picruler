@@ -104,7 +104,7 @@ function toMm(text) {
   const m = text.trim().replace(',', '.').match(/^(\d*\.?\d+)\s*(mm|cm|m|µm|um|in|ft|"|')?$/i);
   if (!m) return 0;
   const u = (m[2] || prefs.unit).toLowerCase();
-  return m[1] * UNITS[{'"': 'in', "'": 'ft', um: 'µm'}[u] || u];
+  return m[1] * UNITS[{'"': 'in', "'": 'ft', um: 'µm', '\u03bcm': 'µm'}[u] || u];
 }
 const fromMm = mm => String(+(mm / UNITS[prefs.unit]).toPrecision(5));
 
