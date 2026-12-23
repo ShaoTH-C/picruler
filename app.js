@@ -907,7 +907,7 @@ $('clear').onclick = () => change(() => { const ref = refItem(doc); doc.items = 
 function table() {
   const rows = doc.items.map(it => {
     const f = format(reading(it));
-    return [nameOf(it), f.n, f.err.slice(1), f.unit];
+    return [nameOf(it) + (it.type === 'circle' ? it.dia ? ' Ø' : ' R' : ''), f.n, f.err.slice(1), f.unit];
   });
   return [[t('name'), t('value'), t('error'), t('units')], ...rows].map(r => r.join('\t')).join('\n');
 }

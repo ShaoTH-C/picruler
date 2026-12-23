@@ -209,6 +209,7 @@ async function app() {
   run('finish()');
   near('radius from one known length', run('reading(doc.items[2]).v'), 53.5 * 10.75 / 357, 1e-6);
   same('a short arc reads as a radius', run('!!doc.items[2].dia'), false);
+  same('names in the copied table', run('table()').split('\n').slice(1).map(r => r.split('\t')[0]), ['Scale', 'Length', 'Circle R']);
   run(`setTool('angle'); place({x: 0, y: 10}); place({x: 0, y: 0}); place({x: 10, y: 0})`);
   near('angles need no scale', run('reading(doc.items[3]).v'), 90, 1e-9);
   same('1.5cm is 15 mm', run(`toMm('1.5cm')`), 15);
