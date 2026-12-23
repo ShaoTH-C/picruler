@@ -171,7 +171,7 @@ async function pictures() {
 async function app() {
   note('\nthe page itself');
   const W = document.getElementById('app').contentWindow, run = code => W.eval(code);
-  run(`remember({unit: 'mm', lang: 'en', snap: true}); setLanguage()`);
+  run(`remember = change => Object.assign(prefs, change); remember({unit: 'mm', lang: 'en', snap: true, size: 'card'}); setLanguage()`);
   const table = {};
   for (const kind of ['above', 'angle']) {
     await run(`openSample('${kind}')`);
