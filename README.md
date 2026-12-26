@@ -3,10 +3,10 @@
   <h1>picruler</h1>
   <p><strong>Photo measurement tool</strong></p>
 
-  <h3><a href="https://shaoth-c.github.io/picruler/">Web app</a> | <a href="#tools">Tools</a> | <a href="#accuracy">Accuracy</a> | <a href="LICENSE">MIT license</a></h3>
+  <h3><a href="#local-copy">Run locally</a> | <a href="#tools">Tools</a> | <a href="#accuracy">Accuracy</a> | <a href="LICENSE">MIT license</a></h3>
   <p><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/measure-dark.webp">
-    <img src="docs/measure.webp" width="900" alt="The corners of a bank card are marked in a tilted photo, then the ruler reads 200.2 mm and the hole 26.0 mm">
+    <img src="docs/measure.webp" width="900" alt="Card calibration and a 26 mm bore">
   </picture></p>
 </div>
 
@@ -20,7 +20,7 @@ Open, drop or paste a JPG, PNG or WebP. The photo stays in the browser.
 
 | Line | Rectangle |
 | --- | --- |
-| ![Bracket and ruler from above, scale taken from 200 mm on the ruler](docs/line.webp) | ![The same table at an angle, scale taken from the corners of the card](docs/rectangle.webp) |
+| ![200 mm reference line](docs/line.webp) | ![Card corners in a tilted photo](docs/rectangle.webp) |
 | One known length, typed like `10.75`, `3 cm` or `2 in`, for photos taken from straight above | Bank card, A4 or letter sheet, or a rectangle of your own size, for photos taken at an angle |
 
 Everything measured has to lie in the plane of the scale. Lens distortion is not corrected.
@@ -68,11 +68,12 @@ largest error was 0.36 mm, on the height.
 
 ## Local copy
 
+Open `index.html` directly in a browser. To run the accuracy checks as well, serve the folder with Python 3.
+
 ```
 git clone https://github.com/ShaoTH-C/picruler
 cd picruler
 python -m http.server 8000
 ```
 
-Then open http://localhost:8000. `index.html` also opens straight from the disk, there is nothing to build or install. The
-numbers above come from http://localhost:8000/test/verify.html.
+Open http://localhost:8000 for the app or http://localhost:8000/test/verify.html for the checks.
