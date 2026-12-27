@@ -6,7 +6,7 @@
   <h3><a href="#local-copy">Run locally</a> | <a href="#tools">Tools</a> | <a href="#accuracy">Accuracy</a> | <a href="LICENSE">MIT license</a></h3>
   <p><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/measure-dark.webp">
-    <img src="docs/measure.webp" width="900" alt="Card calibration and a 26 mm bore">
+    <img src="docs/measure.webp" width="900" alt="26 mm bore">
   </picture></p>
 </div>
 
@@ -20,7 +20,7 @@ Open, drop or paste a JPG, PNG or WebP. The photo stays in the browser.
 
 | Line | Rectangle |
 | --- | --- |
-| ![200 mm reference line](docs/line.webp) | ![Card corners in a tilted photo](docs/rectangle.webp) |
+| ![200 mm reference](docs/line.webp) | ![Card corners](docs/rectangle.webp) |
 | One known length, typed like `10.75`, `3 cm` or `2 in`, for photos taken from straight above | Bank card, A4 or letter sheet, or a rectangle of your own size, for photos taken at an angle |
 
 Everything measured has to lie in the plane of the scale. Lens distortion is not corrected.
